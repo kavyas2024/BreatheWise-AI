@@ -80,7 +80,7 @@ def build_insights(current: dict[str, Any]) -> list[str]:
     aqi = value_or_none(current.get("us_aqi"))
     if aqi is not None:
         category, explanation = aqi_category(aqi)
-        insights.append(f"**Air quality: {category} (US AQI {aqi:.0f}).** {explanation}")
+        insights.append(f"**Overall AQI: {category} (US AQI {aqi:.0f}).** {explanation}")
 
     pm25 = value_or_none(current.get("pm2_5"))
     if pm25 is not None:
