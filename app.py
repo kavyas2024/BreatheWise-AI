@@ -295,40 +295,48 @@ def main() -> None:
                 else:
                     try:
                         from google import genai
-                        client = genai.Client(api_key=api_key)
+                        from google.genai import types
+
+                        # Bound the network wait so a stalled Gemini request cannot leave
+                        # the dashboard showing an endless loading state.
+                        client = genai.Client(
+                            api_key=api_key,
+                            http_options=types.HttpOptions(timeout=20000),
+                        )
                         readings_summary = {
                             key: value_or_none(current.get(key))
                             for key in ["us_aqi", *POLLUTANTS.keys()]
                             if value_or_none(current.get(key)) is not None
                         }
                         prompt = (
-                            "Explain these air-quality readings in plain language in no more than "
-                            "3 short bullet points. Give practical general precautions. Do not "
-                            "diagnose, make unsupported claims, or invent data. State that this "
-                            "is general educational information and not medical advice. "
+                            "In at most 2 concise bullet points, explain these air-quality "
+                            "readings in plain language and give general precautions. Do not "
+                            "diagnose or add facts not present in the readings. End by saying "
+                            "this is educational information, not medical advice. "
                             f"Location: {location_label}. Readings: {readings_summary}"
                         )
-                        st.caption("Connecting to Gemini. Its response will appear as it is generated.")
+                        st.caption("Gemini is connecting. A short answer will appear progressively.")
                         response_area = st.empty()
                         streamed_parts: list[str] = []
-                        try:
-                            response_stream = client.interactions.create(
-                                model="gemini-3.8-flash",
-                                input=prompt,
-                                stream=True,
-                            )
-                            for event in response_stream:
-                                if event.event_type == "step.delta":
-                                    chunk = getattr(event.delta, "text", None)
-                                    if chunk:
-                                        streamed_parts.append(chunk)
-                                        response_area.markdown("".join(streamed_parts))
-                            if not streamed_parts:
-                                st.info("Gemini returned no text. The instant insight above is still available.")
-                        except Exception:
-                            raise
+                        response_stream = client.interactions.create(
+                            model="gemini-3.8-flash",
+                            input=prompt,
+                            generation_config={"max_output_tokens": 120, "temperature": 0.2},
+                            stream=True,
+                        )
+                        for event in response_stream:
+                            if event.event_type == "step.delta":
+                                chunk = getattr(event.delta, "text", None)
+                                if chunk:
+                                    streamed_parts.append(chunk)
+                                    response_area.markdown("".join(streamed_parts))
+                        if not streamed_parts:
+                            st.info("Gemini did not return text. Your instant insights above are still available.")
                     except Exception as exc:
-                        st.warning("Gemini is temporarily unavailable. The instant insight above is still available.")
+                        st.warning(
+                            "Gemini did not respond within the connection window or is temporarily unavailable. "
+                            "Your instant insights above are still available. Please try again shortly."
+                        )
                         with st.expander("Technical details"):
                             st.code(str(exc))
 
