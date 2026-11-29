@@ -297,9 +297,8 @@ def main() -> None:
                         from google import genai
                         from google.genai import types
 
-                        # Use the standard GenerateContent endpoint for this short
-                        # one-shot explanation. It is simpler and more reliable here
-                        # than parsing Interactions API streaming events.
+                        # Use the documented non-streaming Interactions API.
+                        # This avoids the incomplete streaming response seen in the app.
                         client = genai.Client(
                             api_key=api_key,
                             http_options=types.HttpOptions(timeout=25000),
@@ -316,16 +315,12 @@ def main() -> None:
                             "information only; not medical advice. "
                             f"Location: {location_label}. Readings: {readings_summary}"
                         )
-                        st.caption("Gemini is generating a short explanation...")
-                        response = client.models.generate_content(
-                            model="gemini-3.8-flash",
-                            contents=prompt,
-                            config=types.GenerateContentConfig(
-                                max_output_tokens=160,
-                                temperature=0.2,
-                            ),
+                        st.caption("Gemini is preparing a short explanation...")
+                        interaction = client.interactions.create(
+                            model="gemini-3.6-flash",
+                            input=prompt,
                         )
-                        explanation_text = (response.text or "").strip()
+                        explanation_text = (interaction.output_text or "").strip()
                         if explanation_text:
                             st.markdown(explanation_text)
                         else:
