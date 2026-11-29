@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.Python
+.venv/
+venv/
+env/
+ENV/
+.streamlit/secrets.toml
+.DS_Store
+.idea/
+.vscode/
+.pytest_cache/
+.coverage
