@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from datetime import datetime
 from typing import Any
 
 import pandas as pd
@@ -11,13 +10,6 @@ from google import genai
 
 GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
 AIR_QUALITY_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
-
-st.set_page_config(
-    page_title="BreatheWise AI | Air Quality Assistant",
-    page_icon="🌿",
-    layout="wide",
-    initial_sidebar_state="expanded",
-)
 
 POLLUTANTS = {
     "pm2_5": ("PM2.5", "µg/m³", "Fine particles that can penetrate deep into the lungs."),
@@ -83,53 +75,32 @@ def aqi_category(aqi: float | int | None) -> tuple[str, str]:
 
 
 def build_insights(current: dict[str, Any]) -> list[str]:
-    """Create transparent, rule-based guidance from available measurements."""
+    """Create immediate, deterministic plain-language guidance from available readings."""
     insights: list[str] = []
-    aqi = current.get("us_aqi")
+    aqi = value_or_none(current.get("us_aqi"))
     if aqi is not None:
         category, explanation = aqi_category(aqi)
-        insights.append(f"**Overall AQI: {category}.** {explanation}")
+        insights.append(f"**Air quality: {category} (US AQI {aqi:.0f}).** {explanation}")
 
-    pm25 = current.get("pm2_5")
-    if pm25 is not None and float(pm25) > 35:
-        insights.append("**Fine particles are elevated.** Consider limiting strenuous outdoor activity and keeping windows closed during nearby pollution events.")
-    elif pm25 is not None:
-        insights.append("**Fine-particle reading is not elevated by this simple screening rule.** Continue checking local conditions, especially near busy roads.")
+    pm25 = value_or_none(current.get("pm2_5"))
+    if pm25 is not None:
+        if pm25 > 35:
+            insights.append("**Fine particles are elevated.** Reduce strenuous outdoor activity, especially if you are sensitive to air pollution.")
+        else:
+            insights.append("**PM2.5 is currently lower than the app's simple 35 µg/m³ screening marker.** Keep checking conditions because pollution can change.")
 
-    ozone = current.get("ozone")
-    if ozone is not None and float(ozone) > 100:
-        insights.append("**Ozone is elevated.** If you notice irritation or breathing discomfort outdoors, move to a cleaner indoor environment.")
+    pm10 = value_or_none(current.get("pm10"))
+    if pm10 is not None and pm25 is None:
+        insights.append(f"**PM10 reading: {pm10:.1f} µg/m³.** Watch for dust or smoke and follow local air-quality advisories.")
 
-    if not insights:
-        insights.append("Not enough current measurements were returned to generate a reliable summary. Try again later.")
-    insights.append("These are general educational suggestions, not medical advice or a diagnosis.")
-    return insights
+    ozone = value_or_none(current.get("ozone"))
+    if ozone is not None and ozone > 100:
+        insights.append("**Ozone is elevated.** Consider reducing prolonged outdoor exertion if you notice irritation.")
 
-
-def stream_gemini_guidance(location: str, readings: dict[str, Any], api_key: str):
-    """Stream concise, cautious air-quality guidance from Google Gemini."""
-    client = genai.Client(api_key=api_key)
-    prompt = (
-        "You are BreatheWise AI, an educational air-quality assistant. "
-        f"Location: {location}. Latest available readings: {readings}. "
-        "In plain, simple language, give at most 4 short bullet points: "
-        "(1) what the AQI means, (2) the most relevant pollutant observation, "
-        "(3) practical precautions, and (4) when to check official local advice. "
-        "Use only supplied readings. Do not diagnose, predict individual health "
-        "outcomes, invent readings, or claim unsupported safety thresholds. "
-        "Keep the entire response under 100 words. State that this is not medical advice."
-    )
-    stream = client.interactions.create(
-        model="gemini-3.8-flash",
-        input=prompt,
-        stream=True,
-    )
-    for event in stream:
-        if event.event_type == "step.delta" and event.delta.type == "text":
-            if event.delta.text:
-                yield event.delta.text
-
-
+    if len(insights) == 0:
+        insights.append("Current readings are incomplete, so a reliable summary is not available. Please check again later.")
+    insights.append("General educational information only; not medical advice.")
+    return insights[:4]
 def value_or_none(value: Any) -> float | None:
     try:
         return float(value) if value is not None else None
@@ -138,6 +109,12 @@ def value_or_none(value: Any) -> float | None:
 
 
 def main() -> None:
+    st.set_page_config(
+        page_title="BreatheWise AI | Air Quality Assistant",
+        page_icon="🌿",
+        layout="wide",
+        initial_sidebar_state="expanded",
+    )
     st.markdown(
         """
         <style>
@@ -237,27 +214,46 @@ def main() -> None:
             st.plotly_chart(fig, use_container_width=True)
 
         st.divider()
-        st.subheader("🧠 BreatheWise insight assistant")
-        api_key = ""
-        try:
-            api_key = st.secrets.get("GEMINI_API_KEY", "")
-        except Exception:
-            api_key = ""  # Keep the dashboard usable before Secrets are configured.
+        st.subheader("🧠 BreatheWise instant insight")
+        st.caption("Fast, on-screen guidance generated directly from the latest readings.")
+        for insight in build_insights(current):
+            st.markdown(f"- {insight}")
 
-        if api_key:
-            readings_for_ai = {key: current.get(key) for key in ["us_aqi", *POLLUTANTS.keys()] if current.get(key) is not None}
-            try:
-                with st.spinner("Connecting to Gemini..."):
-                    st.write_stream(stream_gemini_guidance(location_label, readings_for_ai, api_key))
-                st.caption("AI-generated educational guidance powered by Google Gemini. This is not medical advice.")
-            except Exception:
-                st.warning("Gemini guidance is temporarily unavailable. Showing fallback guidance instead.")
-                for insight in build_insights(current):
-                    st.markdown(f"- {insight}")
-        else:
-            st.caption("Rule-based guidance is active. Add GEMINI_API_KEY in Streamlit Secrets to enable Gemini explanations.")
-            for insight in build_insights(current):
-                st.markdown(f"- {insight}")
+        with st.expander("Ask Gemini for a more detailed explanation"):
+            st.caption("This optional AI explanation may take longer because it calls the Gemini service.")
+            if st.button("Generate Gemini explanation", key="gemini_explain"):
+                api_key = ""
+                try:
+                    api_key = st.secrets.get("GEMINI_API_KEY", "")
+                except Exception:
+                    api_key = ""
+                if not api_key:
+                    st.warning("Gemini API key is not configured in Streamlit Secrets.")
+                else:
+                    try:
+                        from google import genai
+                        client = genai.Client(api_key=api_key)
+                        prompt = (
+                            "Explain these air quality readings in plain language in no more than "
+                            "3 short bullet points. Give practical general precautions. Do not "
+                            "diagnose or invent data. State this is not medical advice. "
+                            f"Location: {location_label}. Readings: {readings_for_ai if 'readings_for_ai' in locals() else current}"
+                        )
+                        with st.spinner("Gemini is preparing the expanded explanation..."):
+                            response = client.models.generate_content(
+                                model="gemini-3.8-flash",
+                                contents=prompt,
+                                config={"max_output_tokens": 180, "temperature": 0.2},
+                            )
+                        if response.text:
+                            st.markdown(response.text)
+                        else:
+                            st.info("Gemini returned no text. The instant insight above is still available.")
+                    except Exception as exc:
+                        st.warning("Gemini is temporarily unavailable. The instant insight above is still available.")
+                        with st.expander("Technical details"):
+                            st.code(str(exc))
+
 
         hourly = data.get("hourly", {})
         times = hourly.get("time", [])
