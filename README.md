@@ -9,7 +9,7 @@ BreatheWise AI helps users understand local air quality, explore pollutant level
 - Search for a city and retrieve its current air-quality readings.
 - View US AQI, PM2.5, PM10, ozone, nitrogen dioxide, sulphur dioxide and carbon monoxide when available.
 - Explore hourly pollutant trends.
-- Get concise, streamed Gemini explanations and practical precaution suggestions, with a rule-based fallback.
+- Get instant rule-based plain-language guidance, plus an optional expanded Gemini explanation on demand.
 - Responsive Streamlit dashboard with clear pollutant cards and charts.
 - No paid API key required for the core experience.
 
@@ -44,7 +44,7 @@ BreatheWise AI helps users understand local air quality, explore pollutant level
 
 Air-quality data is retrieved from Open-Meteo. Availability, update frequency, and geographic coverage depend on the upstream provider. AQI is an indicator, not a medical diagnosis. The app provides general educational guidance and should not replace local public-health advice or medical care. Always check the timestamp and your local authority's guidance.
 
-Gemini-generated explanations are educational and do not diagnose health conditions. If the Gemini API is unavailable, the app displays rule-based guidance. Store the Gemini API key in Streamlit Secrets as `GEMINI_API_KEY`; never commit it to the repository.
+Instant rule-based insights are displayed immediately without waiting for an AI request. Users can optionally request an expanded Gemini explanation, which may take longer because it calls the Gemini API. All guidance is educational and does not diagnose health conditions. Store the Gemini API key in Streamlit Secrets as `GEMINI_API_KEY`; never commit it to the repository.
 
 ## Project structure
 
@@ -62,7 +62,7 @@ BreatheWise-AI/
 - [x] City search and live air-quality retrieval
 - [x] Pollutant visualizations and explainable guidance
 - [ ] Add historical comparisons and saved locations
-- [x] Add streamed Gemini-powered plain-language explanations
+- [x] Add instant explainable insights and optional Gemini explanations
 - [ ] Add automated tests and deployment
 
 ## Author
