@@ -106,21 +106,28 @@ def build_insights(current: dict[str, Any]) -> list[str]:
     return insights
 
 
-@st.cache_data(ttl=15 * 60, show_spinner=False)
-def generate_gemini_guidance(location: str, readings: dict[str, Any], api_key: str) -> str:
-    """Generate cautious, plain-language air-quality guidance with Gemini."""
+def stream_gemini_guidance(location: str, readings: dict[str, Any], api_key: str):
+    """Stream concise, cautious air-quality guidance from Google Gemini."""
     client = genai.Client(api_key=api_key)
     prompt = (
-        "You are BreatheWise AI, an educational air-quality information assistant. "
+        "You are BreatheWise AI, an educational air-quality assistant. "
         f"Location: {location}. Latest available readings: {readings}. "
-        "Explain these readings in simple, calm language and give 3 to 5 practical, "
-        "general precautions based only on the supplied readings. Mention the US AQI "
-        "category if available. Do not diagnose, predict individual health outcomes, "
-        "invent readings or claim unsupported thresholds. Encourage users to follow "
-        "official local advisories. State that this is educational, not medical advice."
+        "In plain, simple language, give at most 4 short bullet points: "
+        "(1) what the AQI means, (2) the most relevant pollutant observation, "
+        "(3) practical precautions, and (4) when to check official local advice. "
+        "Use only supplied readings. Do not diagnose, predict individual health "
+        "outcomes, invent readings, or claim unsupported safety thresholds. "
+        "Keep the entire response under 100 words. State that this is not medical advice."
     )
-    response = client.models.generate_content(model="gemini-3.8-flash", contents=prompt)
-    return (response.text or "").strip()
+    stream = client.interactions.create(
+        model="gemini-3.8-flash",
+        input=prompt,
+        stream=True,
+    )
+    for event in stream:
+        if event.event_type == "step.delta" and event.delta.type == "text":
+            if event.delta.text:
+                yield event.delta.text
 
 
 def value_or_none(value: Any) -> float | None:
@@ -240,15 +247,9 @@ def main() -> None:
         if api_key:
             readings_for_ai = {key: current.get(key) for key in ["us_aqi", *POLLUTANTS.keys()] if current.get(key) is not None}
             try:
-                with st.spinner("Gemini is preparing a plain-language explanation..."):
-                    ai_guidance = generate_gemini_guidance(location_label, readings_for_ai, api_key)
-                if ai_guidance:
-                    st.markdown(ai_guidance)
-                    st.caption("AI-generated educational guidance powered by Google Gemini. This is not medical advice.")
-                else:
-                    st.info("Gemini returned no text. Showing the explainable fallback guidance instead.")
-                    for insight in build_insights(current):
-                        st.markdown(f"- {insight}")
+                with st.spinner("Connecting to Gemini..."):
+                    st.write_stream(stream_gemini_guidance(location_label, readings_for_ai, api_key))
+                st.caption("AI-generated educational guidance powered by Google Gemini. This is not medical advice.")
             except Exception:
                 st.warning("Gemini guidance is temporarily unavailable. Showing fallback guidance instead.")
                 for insight in build_insights(current):
