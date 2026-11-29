@@ -1,5 +1,11 @@
 # BreatheWise AI 🌿
 
+## Live demo
+
+[![Open in Streamlit](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://kavyas2024-breathewise-ai-app-6t9m7v.streamlit.app/)
+
+**Try BreatheWise AI:** https://kavyas2024-breathewise-ai-app-6t9m7v.streamlit.app/
+
 **An AI-powered urban air-quality assistant for families and communities.**
 
 BreatheWise AI helps users understand local air quality, explore pollutant levels, and receive practical, easy-to-understand guidance. The app uses the Open-Meteo Air Quality API (no API key required for air-quality data) and Google Gemini for optional plain-language explanations. If Gemini is unavailable or not configured, the dashboard falls back to transparent, rule-based guidance.
