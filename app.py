@@ -296,20 +296,26 @@ def main() -> None:
                     try:
                         from google import genai
                         client = genai.Client(api_key=api_key)
+                        readings_summary = {
+                            key: value_or_none(current.get(key))
+                            for key in ["us_aqi", *POLLUTANTS.keys()]
+                            if value_or_none(current.get(key)) is not None
+                        }
                         prompt = (
-                            "Explain these air quality readings in plain language in no more than "
+                            "Explain these air-quality readings in plain language in no more than "
                             "3 short bullet points. Give practical general precautions. Do not "
-                            "diagnose or invent data. State this is not medical advice. "
-                            f"Location: {location_label}. Readings: {readings_for_ai if 'readings_for_ai' in locals() else current}"
+                            "diagnose, make unsupported claims, or invent data. State that this "
+                            "is general educational information and not medical advice. "
+                            f"Location: {location_label}. Readings: {readings_summary}"
                         )
                         with st.spinner("Gemini is preparing the expanded explanation..."):
-                            response = client.models.generate_content(
+                            interaction = client.interactions.create(
                                 model="gemini-3.8-flash",
-                                contents=prompt,
-                                config={"max_output_tokens": 180, "temperature": 0.2},
+                                input=prompt,
                             )
-                        if response.text:
-                            st.markdown(response.text)
+                        explanation_text = getattr(interaction, "output_text", None)
+                        if explanation_text:
+                            st.markdown(explanation_text)
                         else:
                             st.info("Gemini returned no text. The instant insight above is still available.")
                     except Exception as exc:
