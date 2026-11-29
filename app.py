@@ -319,7 +319,7 @@ def main() -> None:
                         response_area = st.empty()
                         streamed_parts: list[str] = []
                         response_stream = client.interactions.create(
-                            model="gemini-3.8-flash",
+                            model="gemini-3.6-flash",
                             input=prompt,
                             generation_config={"max_output_tokens": 120, "temperature": 0.2},
                             stream=True,
