@@ -40,6 +40,22 @@ def geocode_city(city: str) -> dict[str, Any] | None:
     return results[0] if results else None
 
 
+@st.cache_data(ttl=60 * 60, show_spinner=False)
+def search_indian_places(query: str) -> list[dict[str, Any]]:
+    """Return multiple matching places, restricted to India."""
+    payload = get_json(
+        GEOCODING_URL,
+        {
+            "name": query,
+            "count": 15,
+            "language": "en",
+            "format": "json",
+            "countryCode": "IN",
+        },
+    )
+    return payload.get("results", [])
+
+
 @st.cache_data(ttl=15 * 60, show_spinner=False)
 def get_air_quality(latitude: float, longitude: float, timezone: str) -> dict[str, Any]:
     current_fields = ",".join(["us_aqi", *POLLUTANTS.keys()])
@@ -136,8 +152,13 @@ def main() -> None:
     with st.sidebar:
         st.header("📍 Choose a location")
         selected = st.selectbox("Popular Indian cities", PRESET_CITIES, index=0)
-        custom_city = st.text_input("Or search another city", placeholder="e.g. Mysuru")
+        custom_city = st.text_input(
+            "Search any Indian place",
+            placeholder="e.g. Madurai, Tamil Nadu",
+            help="Enter a city, town or village. Add the state to narrow down similar names.",
+        )
         city = custom_city.strip() or selected
+        st.caption("Search covers locations indexed by Open-Meteo across India.")
         st.caption("Data source: Open-Meteo Air Quality API")
         st.divider()
         st.caption("Readings are indicative and may differ from local monitoring stations.")
@@ -149,16 +170,43 @@ def main() -> None:
     requested_city = st.session_state.get("requested_city", city)
 
     try:
-        with st.spinner(f"Finding {requested_city}..."):
-            place = geocode_city(requested_city)
-        if not place:
-            st.warning("We couldn't find that city. Try a nearby larger city or check the spelling.")
+        with st.spinner(f"Searching India for {requested_city}..."):
+            places = search_indian_places(requested_city)
+        if not places:
+            st.warning(
+                "We couldn't find a matching place in the location database. "
+                "Try adding the state name (for example, 'Madurai, Tamil Nadu') "
+                "or search for a nearby larger town."
+            )
             return
 
+        def place_label(item: dict[str, Any]) -> str:
+            parts = [
+                item.get("name", ""),
+                item.get("admin2", ""),
+                item.get("admin1", ""),
+                item.get("country", "India"),
+            ]
+            return ", ".join(dict.fromkeys(part for part in parts if part))
+
+        if len(places) > 1:
+            selected_index = st.selectbox(
+                "Choose the correct matching place",
+                options=list(range(len(places))),
+                format_func=lambda index: place_label(places[index]),
+                help="Check the district and state before selecting a result.",
+            )
+        else:
+            selected_index = 0
+
+        place = places[selected_index]
         place_name = place.get("name", requested_city)
         admin = place.get("admin1", "")
-        country = place.get("country", "")
-        location_label = ", ".join(part for part in [place_name, admin, country] if part)
+        district = place.get("admin2", "")
+        country = place.get("country", "India")
+        location_label = ", ".join(
+            part for part in [place_name, district, admin, country] if part
+        )
 
         with st.spinner("Fetching the latest available air-quality data..."):
             data = get_air_quality(
