@@ -297,11 +297,12 @@ def main() -> None:
                         from google import genai
                         from google.genai import types
 
-                        # Bound the network wait so a stalled Gemini request cannot leave
-                        # the dashboard showing an endless loading state.
+                        # Use the standard GenerateContent endpoint for this short
+                        # one-shot explanation. It is simpler and more reliable here
+                        # than parsing Interactions API streaming events.
                         client = genai.Client(
                             api_key=api_key,
-                            http_options=types.HttpOptions(timeout=20000),
+                            http_options=types.HttpOptions(timeout=25000),
                         )
                         readings_summary = {
                             key: value_or_none(current.get(key))
@@ -309,43 +310,28 @@ def main() -> None:
                             if value_or_none(current.get(key)) is not None
                         }
                         prompt = (
-                            "In at most 2 concise bullet points, explain these air-quality "
-                            "readings in plain language and give general precautions. Do not "
-                            "diagnose or add facts not present in the readings. End by saying "
-                            "this is educational information, not medical advice. "
+                            "Explain these air-quality readings in plain language in "
+                            "two concise bullet points. Give general precautions only. "
+                            "Do not diagnose or invent facts. End with: General educational "
+                            "information only; not medical advice. "
                             f"Location: {location_label}. Readings: {readings_summary}"
                         )
-                        st.caption("Gemini is connecting. A short answer will appear progressively.")
-                        response_area = st.empty()
-                        streamed_parts: list[str] = []
-                        response_stream = client.interactions.create(
-                            model="gemini-3.6-flash",
-                            input=prompt,
-                            generation_config={"max_output_tokens": 120, "temperature": 0.2},
-                            stream=True,
+                        st.caption("Gemini is generating a short explanation...")
+                        response = client.models.generate_content(
+                            model="gemini-3.8-flash",
+                            contents=prompt,
+                            config=types.GenerateContentConfig(
+                                max_output_tokens=160,
+                                temperature=0.2,
+                            ),
                         )
-                        for event in response_stream:
-                            if event.event_type == "step.delta":
-                                delta = event.delta
-                                # The Interactions API can stream thought/signature and
-                                # other deltas too. Render only actual model text tokens.
-                                if getattr(delta, "type", None) == "text":
-                                    chunk = getattr(delta, "text", None)
-                                    if chunk:
-                                        streamed_parts.append(chunk)
-                                        response_area.markdown("".join(streamed_parts))
-                            elif event.event_type == "interaction.completed":
-                                status = getattr(event.interaction, "status", "")
-                                if status not in ("completed", ""):
-                                    st.warning(
-                                        f"Gemini finished with status: {status}. "
-                                        "Your instant insights above are still available."
-                                    )
-                        if not streamed_parts:
-                            response_area.empty()
+                        explanation_text = (response.text or "").strip()
+                        if explanation_text:
+                            st.markdown(explanation_text)
+                        else:
                             st.info(
-                                "Gemini connected but did not return a text explanation. "
-                                "Your instant insights above are still available. Please try again."
+                                "Gemini returned an empty response. "
+                                "Your instant insights above are still available."
                             )
                     except Exception as exc:
                         st.warning(
