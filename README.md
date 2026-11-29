@@ -2,14 +2,14 @@
 
 **An AI-powered urban air-quality assistant for families and communities.**
 
-BreatheWise AI helps users understand local air quality, explore pollutant levels, and receive practical, easy-to-understand guidance. The first version uses the Open-Meteo Air Quality API (no API key required) and a transparent, explainable insight engine. An optional Gemini integration can be added later.
+BreatheWise AI helps users understand local air quality, explore pollutant levels, and receive practical, easy-to-understand guidance. The app uses the Open-Meteo Air Quality API (no API key required for air-quality data) and Google Gemini for concise, streamed plain-language explanations. If Gemini is unavailable or not configured, the dashboard falls back to transparent, rule-based guidance.
 
 ## Features
 
 - Search for a city and retrieve its current air-quality readings.
 - View US AQI, PM2.5, PM10, ozone, nitrogen dioxide, sulphur dioxide and carbon monoxide when available.
 - Explore hourly pollutant trends.
-- Get plain-language explanations and practical precaution suggestions.
+- Get concise, streamed Gemini explanations and practical precaution suggestions, with a rule-based fallback.
 - Responsive Streamlit dashboard with clear pollutant cards and charts.
 - No paid API key required for the core experience.
 
@@ -44,7 +44,7 @@ BreatheWise AI helps users understand local air quality, explore pollutant level
 
 Air-quality data is retrieved from Open-Meteo. Availability, update frequency, and geographic coverage depend on the upstream provider. AQI is an indicator, not a medical diagnosis. The app provides general educational guidance and should not replace local public-health advice or medical care. Always check the timestamp and your local authority's guidance.
 
-The insight engine is rule-based and explainable in this starter release; it does not claim to diagnose health conditions. A future release can add a language model for conversational explanations.
+Gemini-generated explanations are educational and do not diagnose health conditions. If the Gemini API is unavailable, the app displays rule-based guidance. Store the Gemini API key in Streamlit Secrets as `GEMINI_API_KEY`; never commit it to the repository.
 
 ## Project structure
 
@@ -62,7 +62,7 @@ BreatheWise-AI/
 - [x] City search and live air-quality retrieval
 - [x] Pollutant visualizations and explainable guidance
 - [ ] Add historical comparisons and saved locations
-- [ ] Add optional LLM-powered conversational assistant
+- [x] Add streamed Gemini-powered plain-language explanations
 - [ ] Add automated tests and deployment
 
 ## Author
