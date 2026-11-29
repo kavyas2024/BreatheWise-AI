@@ -326,12 +326,27 @@ def main() -> None:
                         )
                         for event in response_stream:
                             if event.event_type == "step.delta":
-                                chunk = getattr(event.delta, "text", None)
-                                if chunk:
-                                    streamed_parts.append(chunk)
-                                    response_area.markdown("".join(streamed_parts))
+                                delta = event.delta
+                                # The Interactions API can stream thought/signature and
+                                # other deltas too. Render only actual model text tokens.
+                                if getattr(delta, "type", None) == "text":
+                                    chunk = getattr(delta, "text", None)
+                                    if chunk:
+                                        streamed_parts.append(chunk)
+                                        response_area.markdown("".join(streamed_parts))
+                            elif event.event_type == "interaction.completed":
+                                status = getattr(event.interaction, "status", "")
+                                if status not in ("completed", ""):
+                                    st.warning(
+                                        f"Gemini finished with status: {status}. "
+                                        "Your instant insights above are still available."
+                                    )
                         if not streamed_parts:
-                            st.info("Gemini did not return text. Your instant insights above are still available.")
+                            response_area.empty()
+                            st.info(
+                                "Gemini connected but did not return a text explanation. "
+                                "Your instant insights above are still available. Please try again."
+                            )
                     except Exception as exc:
                         st.warning(
                             "Gemini did not respond within the connection window or is temporarily unavailable. "
