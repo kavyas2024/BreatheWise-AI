@@ -308,16 +308,25 @@ def main() -> None:
                             "is general educational information and not medical advice. "
                             f"Location: {location_label}. Readings: {readings_summary}"
                         )
-                        with st.spinner("Gemini is preparing the expanded explanation..."):
-                            interaction = client.interactions.create(
+                        st.caption("Connecting to Gemini. Its response will appear as it is generated.")
+                        response_area = st.empty()
+                        streamed_parts: list[str] = []
+                        try:
+                            response_stream = client.interactions.create(
                                 model="gemini-3.8-flash",
                                 input=prompt,
+                                stream=True,
                             )
-                        explanation_text = getattr(interaction, "output_text", None)
-                        if explanation_text:
-                            st.markdown(explanation_text)
-                        else:
-                            st.info("Gemini returned no text. The instant insight above is still available.")
+                            for event in response_stream:
+                                if event.event_type == "step.delta":
+                                    chunk = getattr(event.delta, "text", None)
+                                    if chunk:
+                                        streamed_parts.append(chunk)
+                                        response_area.markdown("".join(streamed_parts))
+                            if not streamed_parts:
+                                st.info("Gemini returned no text. The instant insight above is still available.")
+                        except Exception:
+                            raise
                     except Exception as exc:
                         st.warning("Gemini is temporarily unavailable. The instant insight above is still available.")
                         with st.expander("Technical details"):
