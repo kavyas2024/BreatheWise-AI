@@ -134,18 +134,33 @@ def main() -> None:
     st.markdown(
         """
         <style>
-        .main {background: #f7faf9;}
-        .block-container {padding-top: 2rem; padding-bottom: 3rem;}
-        .hero {padding: 1.4rem 1.6rem; border-radius: 18px; background: linear-gradient(120deg,#e5f5ed,#eef5fb); margin-bottom: 1rem;}
-        .hero h1 {margin: 0; color: #163b32;}
-        .hero p {margin: .45rem 0 0; color: #42645a;}
+        .main {background: #f5faf7;}
+        .block-container {padding-top: 1.5rem; padding-bottom: 3rem; max-width: 1180px;}
+        .hero {position: relative; overflow: hidden; padding: 2.4rem 2rem; border-radius: 26px; background: radial-gradient(circle at 88% 18%, rgba(255,255,255,.72), transparent 24%), linear-gradient(120deg,#dff4e9 0%,#e9f4f5 52%,#e8eefb 100%); border: 1px solid rgba(35,105,79,.12); box-shadow: 0 14px 38px rgba(24,75,55,.08); margin-bottom: 1.5rem;}
+        .hero:after {content: "🌿"; position: absolute; right: 5%; bottom: -34px; font-size: clamp(6rem,18vw,12rem); opacity: .16; transform: rotate(-16deg); pointer-events: none;}
+        .hero-kicker {display: inline-block; padding: .38rem .75rem; border-radius: 999px; background: rgba(255,255,255,.72); color: #236b50; font-size: .76rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; margin-bottom: 1rem;}
+        .hero h1 {margin: 0; color: #123d30; font-size: clamp(2.1rem,5vw,3.5rem); line-height: 1.08; letter-spacing: -.04em; font-weight: 800;}
+        .hero p {max-width: 650px; margin: .9rem 0 0; color: #365e51; font-size: 1.08rem; line-height: 1.65;}
+        .hero-note {margin-top: 1.25rem; color: #477064; font-size: .88rem; font-weight: 600;}
+        @media (max-width: 640px) {.hero {padding: 1.65rem 1.25rem; border-radius: 20px;} .hero p {font-size: .98rem;}}
         </style>
         """,
         unsafe_allow_html=True,
     )
 
     st.markdown(
-        '<div class="hero"><h1>🌿 BreatheWise AI</h1><p>Understand the air around you. Make informed everyday choices.</p></div>',
+        """
+        <section class="hero">
+          <div class="hero-kicker">Your everyday air-quality companion</div>
+          <h1>Take a deeper breath.<br>Know the air around you.</h1>
+          <p>
+            Meet <strong>BreatheWise AI</strong> — a simple way to explore air-quality
+            information across India, understand pollutant readings, and turn data
+            into clearer everyday decisions.
+          </p>
+          <div class="hero-note">LIVE AIR-QUALITY DATA &nbsp;·&nbsp; CLEAR VISUAL INSIGHTS &nbsp;·&nbsp; AI-POWERED EXPLANATIONS</div>
+        </section>
+        """,
         unsafe_allow_html=True,
     )
 
