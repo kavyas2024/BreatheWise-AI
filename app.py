@@ -7,6 +7,7 @@ import pandas as pd
 import plotly.express as px
 import requests
 import streamlit as st
+from google import genai
 
 GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
 AIR_QUALITY_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
@@ -103,6 +104,23 @@ def build_insights(current: dict[str, Any]) -> list[str]:
         insights.append("Not enough current measurements were returned to generate a reliable summary. Try again later.")
     insights.append("These are general educational suggestions, not medical advice or a diagnosis.")
     return insights
+
+
+@st.cache_data(ttl=15 * 60, show_spinner=False)
+def generate_gemini_guidance(location: str, readings: dict[str, Any], api_key: str) -> str:
+    """Generate cautious, plain-language air-quality guidance with Gemini."""
+    client = genai.Client(api_key=api_key)
+    prompt = (
+        "You are BreatheWise AI, an educational air-quality information assistant. "
+        f"Location: {location}. Latest available readings: {readings}. "
+        "Explain these readings in simple, calm language and give 3 to 5 practical, "
+        "general precautions based only on the supplied readings. Mention the US AQI "
+        "category if available. Do not diagnose, predict individual health outcomes, "
+        "invent readings or claim unsupported thresholds. Encourage users to follow "
+        "official local advisories. State that this is educational, not medical advice."
+    )
+    response = client.models.generate_content(model="gemini-3.8-flash", contents=prompt)
+    return (response.text or "").strip()
 
 
 def value_or_none(value: Any) -> float | None:
@@ -213,9 +231,32 @@ def main() -> None:
 
         st.divider()
         st.subheader("🧠 BreatheWise insight assistant")
-        st.caption("Explainable guidance generated from the available readings.")
-        for insight in build_insights(current):
-            st.markdown(f"- {insight}")
+        api_key = ""
+        try:
+            api_key = st.secrets.get("GEMINI_API_KEY", "")
+        except Exception:
+            api_key = ""  # Keep the dashboard usable before Secrets are configured.
+
+        if api_key:
+            readings_for_ai = {key: current.get(key) for key in ["us_aqi", *POLLUTANTS.keys()] if current.get(key) is not None}
+            try:
+                with st.spinner("Gemini is preparing a plain-language explanation..."):
+                    ai_guidance = generate_gemini_guidance(location_label, readings_for_ai, api_key)
+                if ai_guidance:
+                    st.markdown(ai_guidance)
+                    st.caption("AI-generated educational guidance powered by Google Gemini. This is not medical advice.")
+                else:
+                    st.info("Gemini returned no text. Showing the explainable fallback guidance instead.")
+                    for insight in build_insights(current):
+                        st.markdown(f"- {insight}")
+            except Exception:
+                st.warning("Gemini guidance is temporarily unavailable. Showing fallback guidance instead.")
+                for insight in build_insights(current):
+                    st.markdown(f"- {insight}")
+        else:
+            st.caption("Rule-based guidance is active. Add GEMINI_API_KEY in Streamlit Secrets to enable Gemini explanations.")
+            for insight in build_insights(current):
+                st.markdown(f"- {insight}")
 
         hourly = data.get("hourly", {})
         times = hourly.get("time", [])
